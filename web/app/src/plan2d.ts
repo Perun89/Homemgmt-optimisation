@@ -29,6 +29,7 @@ export class Plan2D {
   private drawPending = false;
   private resizePending = true;
   private pixelRatio = 1;
+  private wallPaths: { wall: Wall; a: Vec2; b: Vec2; thickness: number; path: Path2D }[] = [];
   /** Pixel pro cm */
   private zoom = 1.2;
   private ox = 80;
@@ -708,6 +709,33 @@ export class Plan2D {
     });
   }
 
+  private getWallPaths(walls: readonly Wall[]) {
+    const cached = this.wallPaths;
+    if (walls.length === cached.length && walls.every((w, i) => {
+      const { wall, a, b, thickness } = cached[i];
+      return w === wall && w.thickness === thickness &&
+        w.a.x === a.x && w.a.y === a.y && w.b.x === b.x && w.b.y === b.y;
+    })) return cached;
+
+    this.wallPaths = walls.map((w) => {
+      const d = wallDir(w);
+      const n = wallNormal(w);
+      const t = w.thickness / 2;
+      const ext = (pt: Vec2) => (walls.some((o) => o !== w && (dist(o.a, pt) < 1 || dist(o.b, pt) < 1)) ? t : 0);
+      const a = sub(w.a, mul(d, ext(w.a)));
+      const b = add(w.b, mul(d, ext(w.b)));
+      const path = new Path2D();
+      path.moveTo(a.x + n.x * t, a.y + n.y * t);
+      path.lineTo(b.x + n.x * t, b.y + n.y * t);
+      path.lineTo(b.x - n.x * t, b.y - n.y * t);
+      path.lineTo(a.x - n.x * t, a.y - n.y * t);
+      path.closePath();
+      // Der Editor kann die Wandgeometrie direkt verändern.
+      return { wall: w, a: { ...w.a }, b: { ...w.b }, thickness: w.thickness, path };
+    });
+    return this.wallPaths;
+  }
+
   private render(dpr: number) {
     const ctx = this.ctx;
     const W = this.canvas.width / dpr;
@@ -811,22 +839,10 @@ export class Plan2D {
     }
 
     // Wände
-    for (const w of proj.walls) {
-      const d = wallDir(w);
-      const n = wallNormal(w);
-      const t = w.thickness / 2;
-      const ext = (pt: Vec2) => (proj.walls.some((o) => o !== w && (dist(o.a, pt) < 1 || dist(o.b, pt) < 1)) ? t : 0);
-      const a = sub(w.a, mul(d, ext(w.a)));
-      const b = add(w.b, mul(d, ext(w.b)));
-      ctx.beginPath();
-      ctx.moveTo(a.x + n.x * t, a.y + n.y * t);
-      ctx.lineTo(b.x + n.x * t, b.y + n.y * t);
-      ctx.lineTo(b.x - n.x * t, b.y - n.y * t);
-      ctx.lineTo(a.x - n.x * t, a.y - n.y * t);
-      ctx.closePath();
-      const selected = sel?.kind === 'wall' && sel.id === w.id;
+    for (const { wall, path } of this.getWallPaths(proj.walls)) {
+      const selected = sel?.kind === 'wall' && sel.id === wall.id;
       ctx.fillStyle = selected ? col('--accent') : col('--wall');
-      ctx.fill();
+      ctx.fill(path);
     }
     // Öffnungen
     for (const o of proj.openings) {
