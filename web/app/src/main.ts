@@ -244,6 +244,8 @@ app.innerHTML = `
 // ---------------------------------------------------------------------------
 // Ansichten
 
+const planFillLevels = new Map<string, 0 | 1 | 2 | null>();
+store.subscribe(() => planFillLevels.clear());
 const plan = new Plan2D($('#plan'));
 const view = new Scene3D($('#view'));
 // Hausplan auf dem Server (früh anlegen: Panels lesen beim ersten Zeichnen den Lagerinhalt)
@@ -3172,11 +3174,20 @@ function itemFill(it: Item) {
   }
   return { all, used, count };
 }
+let planFillStorage = sync.storage;
 plan.fillOf = (id) => {
+  if (planFillStorage !== sync.storage) {
+    planFillLevels.clear();
+    planFillStorage = sync.storage;
+  }
+  const cached = planFillLevels.get(id);
+  if (cached !== undefined) return cached;
   const f = findItem(id);
   if (!f) return null;
   const { all, used } = itemFill(f.item);
-  return all ? fillLevel(used, all) : null;
+  const level = all ? fillLevel(used, all) : null;
+  planFillLevels.set(id, level);
+  return level;
 };
 
 function showFach(itemId: string, row: number) {
@@ -3383,6 +3394,8 @@ store.subscribe(() => {
   if (!document.getElementById('viewPanel')?.contains(document.activeElement)) renderViewPanel();
 });
 sync.onStorage(() => {
+  planFillLevels.clear();
+  planFillStorage = sync.storage;
   plan.draw();
   if (!viewFach) renderViewPanel();
 });

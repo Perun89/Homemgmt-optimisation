@@ -115,7 +115,7 @@ export class HouseSync {
   /** Nach der Anmeldung (oder beim Start): Haus vom Server holen */
   async start(loggedIn: boolean) {
     this.online = loggedIn;
-    this.storage.clear();
+    this.storage = new Map();
     if (!loggedIn) {
       this.canEdit = false;
       this.setStatus('local');
