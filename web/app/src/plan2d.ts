@@ -916,19 +916,26 @@ export class Plan2D {
     ctx.font = `${11 * px}px Inter, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const w of this.viewOnly ? [] : proj.walls) {
-      const L = wallLength(w);
-      if (L * z < 40) continue;
-      const m = mul(add(w.a, w.b), 0.5);
-      const n = wallNormal(w);
-      const off = w.thickness / 2 + 14 * px;
-      // Maß auf der Außenseite (vom Raummittelpunkt weg)
-      const poly = proj.walls.flatMap((x) => [x.a, x.b]);
-      const cx = poly.reduce((s, p) => s + p.x, 0) / poly.length;
-      const cy = poly.reduce((s, p) => s + p.y, 0) / poly.length;
-      const sgn = (m.x - cx) * n.x + (m.y - cy) * n.y >= 0 ? 1 : -1;
-      const pos = add(m, mul(n, off * sgn));
-      this.label(`${Math.round(L)} cm`, pos, Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x), col, px);
+    if (!this.viewOnly && proj.walls.length) {
+      let sumX = 0;
+      let sumY = 0;
+      for (const w of proj.walls) {
+        sumX = sumX + w.a.x + w.b.x;
+        sumY = sumY + w.a.y + w.b.y;
+      }
+      const cx = sumX / (2 * proj.walls.length);
+      const cy = sumY / (2 * proj.walls.length);
+      for (const w of proj.walls) {
+        const L = wallLength(w);
+        if (L * z < 40) continue;
+        const m = mul(add(w.a, w.b), 0.5);
+        const n = wallNormal(w);
+        const off = w.thickness / 2 + 14 * px;
+        // Maß auf der Außenseite (vom Raummittelpunkt weg)
+        const sgn = (m.x - cx) * n.x + (m.y - cy) * n.y >= 0 ? 1 : -1;
+        const pos = add(m, mul(n, off * sgn));
+        this.label(`${Math.round(L)} cm`, pos, Math.atan2(w.b.y - w.a.y, w.b.x - w.a.x), col, px);
+      }
     }
 
     // Breiten-Ziehpunkte am ausgewählten Element
