@@ -277,11 +277,9 @@ document.querySelectorAll<HTMLElement>('.tool[data-tool]').forEach((b) =>
 );
 
 // Ansichtsmodus
+type ViewMode = '2d' | '3d' | 'split';
 document.querySelectorAll<HTMLElement>('#viewMode button').forEach((b) =>
-  b.addEventListener('click', () => {
-    document.querySelectorAll('#viewMode button').forEach((x) => x.classList.toggle('on', x === b));
-    $('#main').className = 'v-' + b.dataset.v;
-  }),
+  b.addEventListener('click', () => setView(b.dataset.v as ViewMode)),
 );
 
 // Tabs
@@ -376,16 +374,15 @@ $('#shotBtn').addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Showroom: 3D im Vollformat, alle Bedienleisten ausgeblendet
 
-let showroomPrevView = 'split';
+let showroomPrevView: ViewMode = 'split';
 function setShowroom(on: boolean) {
-  const main = $('#main');
   if (on) {
-    showroomPrevView = main.className.replace('v-', '') || 'split';
-    main.className = 'v-3d';
+    showroomPrevView = $('#main').className.replace('v-', '') as ViewMode;
+    setView('3d');
     store.select(null);
     plan.setTool('select');
   } else {
-    main.className = 'v-' + showroomPrevView;
+    setView(showroomPrevView);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   document.body.classList.toggle('showroom', on);
@@ -3093,9 +3090,10 @@ function updatePlanButton() {
   if (!mayPlan() && document.body.classList.contains('haus-plan')) setPlanning(false);
 }
 
-function setView(v: '2d' | '3d' | 'split') {
+function setView(v: ViewMode) {
   document.querySelectorAll<HTMLElement>('#viewMode button').forEach((x) => x.classList.toggle('on', x.dataset.v === v));
   $('#main').className = 'v-' + v;
+  view.setActive(v !== '2d');
 }
 
 function setPlanning(on: boolean) {

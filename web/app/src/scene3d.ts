@@ -150,6 +150,8 @@ export class Scene3D {
   private ptActive = false;
   private ptSceneDirty = false;
   private dirty = true;
+  private active = false;
+  private needsBuild = true;
   private keys = new Set<string>();
   private lastTime = performance.now();
   private resizeObserver: ResizeObserver;
@@ -271,10 +273,8 @@ export class Scene3D {
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
-    this.resize();
 
     this.bindInput();
-    this.build();
     store.subscribe(() => this.build());
     store.onFloor(() => this.build());
     // nachgeladene Bilder: neu aufbauen (Seitenverhältnis ist erst jetzt bekannt)
@@ -283,7 +283,22 @@ export class Scene3D {
       clearTimeout(reloadTimer);
       reloadTimer = window.setTimeout(() => this.build(), 50);
     });
-    r.setAnimationLoop(() => this.frame());
+  }
+
+  setActive(active: boolean) {
+    if (active === this.active) return;
+    this.active = active;
+    if (!active) {
+      this.renderer.setAnimationLoop(null);
+      if (this.walk.isLocked) this.walk.unlock();
+      return;
+    }
+
+    this.resize();
+    if (this.needsBuild) this.build();
+    else this.updateSelection();
+    this.lastTime = performance.now();
+    this.renderer.setAnimationLoop(() => this.frame());
   }
 
   // -------------------------------------------------------------------------
@@ -365,6 +380,7 @@ export class Scene3D {
   }
 
   private resize() {
+    if (!this.active) return;
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h);
@@ -377,7 +393,7 @@ export class Scene3D {
 
   private cameraChanged() {
     this.dirty = true;
-    if (this.pathTracer && this.ptActive) this.pathTracer.updateCamera();
+    if (this.active && this.pathTracer && this.ptActive) this.pathTracer.updateCamera();
   }
 
   // -------------------------------------------------------------------------
@@ -398,6 +414,11 @@ export class Scene3D {
   }
 
   build() {
+    if (!this.active) {
+      this.needsBuild = true;
+      return;
+    }
+    this.needsBuild = false;
     this.content.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose();
     });
@@ -1140,6 +1161,7 @@ export class Scene3D {
   }
 
   updateSelection() {
+    if (!this.active) return;
     this.updateBox();
     this.applyFocus();
     // Wandterminal: das Möbel hebt sich durch die Transparenz ab – kein Auswahlrahmen
@@ -1170,7 +1192,7 @@ export class Scene3D {
   private focusArea: { floorId: string; itemIds?: string[]; polygon?: Vec2[]; color?: string } | null = null;
   setFocusArea(area: { floorId: string; itemIds?: string[]; polygon?: Vec2[]; color?: string } | null) {
     this.focusArea = area;
-    this.applyFocus();
+    if (this.active) this.applyFocus();
   }
   private focusOverlay: THREE.Mesh | null = null;
   private applyFocus() {
