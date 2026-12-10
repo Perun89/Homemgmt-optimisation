@@ -28,6 +28,7 @@ export class Plan2D {
   private ctx: CanvasRenderingContext2D;
   private drawPending = false;
   private resizePending = true;
+  private pixelRatio = 1;
   /** Pixel pro cm */
   private zoom = 1.2;
   private ox = 80;
@@ -77,8 +78,7 @@ export class Plan2D {
     this.draw();
   }
 
-  private resize() {
-    const dpr = window.devicePixelRatio || 1;
+  private resize(dpr: number) {
     this.canvas.width = this.container.clientWidth * dpr;
     this.canvas.height = this.container.clientHeight * dpr;
     this.canvas.style.width = this.container.clientWidth + 'px';
@@ -698,17 +698,18 @@ export class Plan2D {
     this.drawPending = true;
     requestAnimationFrame(() => {
       this.drawPending = false;
-      if (this.resizePending) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1);
+      if (this.resizePending || this.pixelRatio !== dpr) {
         this.resizePending = false;
-        this.resize();
+        this.pixelRatio = dpr;
+        this.resize(dpr);
       }
-      this.render();
+      this.render(dpr);
     });
   }
 
-  private render() {
+  private render(dpr: number) {
     const ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
     const W = this.canvas.width / dpr;
     const H = this.canvas.height / dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
