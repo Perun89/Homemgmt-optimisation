@@ -26,6 +26,8 @@ type Drag =
 export class Plan2D {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
+  private drawPending = false;
+  private resizePending = true;
   /** Pixel pro cm */
   private zoom = 1.2;
   private ox = 80;
@@ -65,11 +67,14 @@ export class Plan2D {
     this.canvas.style.touchAction = 'none';
     container.appendChild(this.canvas);
     this.ctx = this.canvas.getContext('2d')!;
-    new ResizeObserver(() => this.resize()).observe(container);
+    new ResizeObserver(() => {
+      this.resizePending = true;
+      this.draw();
+    }).observe(container);
     this.bind();
     store.subscribe(() => this.draw());
-    this.resize();
     requestAnimationFrame(() => this.fit());
+    this.draw();
   }
 
   private resize() {
@@ -78,7 +83,6 @@ export class Plan2D {
     this.canvas.height = this.container.clientHeight * dpr;
     this.canvas.style.width = this.container.clientWidth + 'px';
     this.canvas.style.height = this.container.clientHeight + 'px';
-    this.draw();
   }
 
   fit() {
@@ -690,6 +694,19 @@ export class Plan2D {
   }
 
   draw() {
+    if (this.drawPending) return;
+    this.drawPending = true;
+    requestAnimationFrame(() => {
+      this.drawPending = false;
+      if (this.resizePending) {
+        this.resizePending = false;
+        this.resize();
+      }
+      this.render();
+    });
+  }
+
+  private render() {
     const ctx = this.ctx;
     const dpr = window.devicePixelRatio || 1;
     const W = this.canvas.width / dpr;
